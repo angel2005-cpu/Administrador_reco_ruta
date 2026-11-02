@@ -2,7 +2,6 @@ import { _supabase } from './supabase.js';
 
 export const apiService = {
     async obtenerMetricasDashboard() {
-        // Hacemos consultas optimizadas por separado usando conteo exacto de filas
         const { count: camiones, error: errC } = await _supabase
             .from('vehiculos')
             .select('*', { count: 'exact', head: true });
@@ -28,8 +27,6 @@ export const apiService = {
     },
 
     // VEHÍCULOS
-
-    /// Obtiene todos los vehículos registrados
     async obtenerVehiculos() {
         const { data, error } = await _supabase
             .from('vehiculos')
@@ -40,7 +37,6 @@ export const apiService = {
         return data || [];
     },
 
-    /// Escucha cambios en tiempo real de los vehículos (posición/estado)
     escucharVehiculos(callback) {
         return _supabase
             .channel('admin-vehiculos')
@@ -48,7 +44,6 @@ export const apiService = {
             .subscribe();
     },
 
-    /// Registra un nuevo vehículo
     async crearVehiculo({ placa, estado = 'Disponible', latitud = 21.3510, longitud = -98.2285 }) {
         const { error } = await _supabase
             .from('vehiculos')
@@ -57,7 +52,6 @@ export const apiService = {
         if (error) throw new Error('Error al registrar el vehículo: ' + error.message);
     },
 
-    /// Actualiza un vehículo existente (placa y/o estado)
     async actualizarVehiculo(idVehiculo, cambios) {
         const { error } = await _supabase
             .from('vehiculos')
@@ -67,7 +61,6 @@ export const apiService = {
         if (error) throw new Error('Error al actualizar el vehículo: ' + error.message);
     },
 
-    /// Elimina un vehículo (los choferes asignados quedan con id_vehiculo = NULL por ON DELETE SET NULL)
     async eliminarVehiculo(idVehiculo) {
         const { error } = await _supabase
             .from('vehiculos')
@@ -78,8 +71,6 @@ export const apiService = {
     },
 
     // CHOFERES
-
-    /// Obtiene los choferes junto con el nombre/placa del vehículo asignado
     async obtenerChoferes() {
         const { data, error } = await _supabase
             .from('choferes')
@@ -98,7 +89,6 @@ export const apiService = {
         return data || [];
     },
 
-    /// Crea un nuevo chofer: inserta en 'usuarios' y luego en 'choferes'
     async crearChofer({ usuario, contrasenaHash, nombre, idVehiculo, horario, sectorAsignado }) {
         const { data: usuarioCreado, error: errUsuario } = await _supabase
             .from('usuarios')
@@ -124,7 +114,6 @@ export const apiService = {
         }
     },
 
-    /// Actualiza los datos de un chofer existente
     async actualizarChofer(idUsuario, cambios) {
         const { error } = await _supabase
             .from('choferes')
@@ -134,7 +123,6 @@ export const apiService = {
         if (error) throw new Error('Error al actualizar el chofer: ' + error.message);
     },
 
-    /// Elimina un chofer (también elimina su usuario por ON DELETE CASCADE)
     async eliminarChofer(idUsuario) {
         const { error } = await _supabase
             .from('usuarios')
@@ -145,8 +133,37 @@ export const apiService = {
     },
 
     // REPORTES CIUDADANOS
+    async obtenerReportes() {
+        const { data, error } = await _supabase
+            .from('reportes_ciudadanos')
+            .select(`
+                id_reporte,
+                descripcion,
+                latitud,
+                longitud,
+                evidencia_foto,
+                fecha,
+                estado,
+                id_usuario,
+                ciudadanos ( nombre ),
+                choferes ( nombre )
+            `)
+            .order('fecha', { ascending: false });
 
-    /// Obtiene los reportes ciudadanos junto con el nombre del ciudadano
+        if (error) throw new Error('Error al obtener los reportes: ' + error.message);
+        return data || [];
+    },
+
+    async marcarReporteAtendido(idReporte) {
+        const { error } = await _supabase
+            .from('reportes_ciudadanos')
+            .update({ estado: 'Atendido' })
+            .eq('id_reporte', idReporte);
+
+        if (error) throw new Error('Error al actualizar el reporte: ' + error.message);
+    },
+
+    // INCIDENCIAS
     async obtenerIncidencias() {
         const { data, error } = await _supabase
             .from('incidencias')
@@ -165,31 +182,11 @@ export const apiService = {
         return data || [];
     },
 
-    /// Marca un reporte como atendido
-    async marcarReporteAtendido(idReporte) {
-        const { error } = await _supabase
-            .from('reportes_ciudadanos')
-            .update({ estado: 'Atendido' })
-            .eq('id_reporte', idReporte);
-
-        if (error) throw new Error('Error al actualizar el reporte: ' + error.message);
-    },
-
-    async obtenerIncidencias() {
-        const { data, error } = await _supabase
-            .from('incidencias')
-            .select(`
-            id_incidencia,
-            descripcion,
-            fecha_hora,
-            id_vehiculo,
-            vehiculos ( placa, estado )
-        `)
-            .order('fecha_hora', { ascending: false })
-            .limit(50);
-
-        if (error) throw new Error('Error al obtener las incidencias: ' + error.message);
-        return data || [];
+    escucharIncidencias(callback) {
+        return _supabase
+            .channel('admin-incidencias')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incidencias' }, callback)
+            .subscribe();
     },
 
     async cambiarEstadoIncidencia(idIncidencia, activa) {
@@ -201,15 +198,7 @@ export const apiService = {
         if (error) throw new Error('Error al actualizar incidencia: ' + error.message);
     },
 
-    /// Escucha incidencias nuevas en tiempo real
-    escucharIncidencias(callback) {
-        return _supabase
-            .channel('admin-incidencias')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incidencias' }, callback)
-            .subscribe();
-    },
-
-    /// Obtiene los puntos de recorrido de un vehículo en una fecha dada
+    // HISTORIAL Y RECORRIDOS
     async obtenerHistorialVehiculo(idVehiculo, fecha) {
         const inicio = new Date(`${fecha}T00:00:00`);
         const fin = new Date(`${fecha}T23:59:59.999`);
@@ -226,19 +215,9 @@ export const apiService = {
         return data || [];
     },
 
-    /// Actualiza datos de un chofer
-    async actualizarChofer(idUsuario, cambios) {
-        const { error } = await _supabase
-            .from('choferes')
-            .update(cambios)
-            .eq('id_usuario', idUsuario);
-
-        if (error) throw new Error('Error al actualizar el chofer: ' + error.message);
-    },
-
+    // INSPECCIONES
     async obtenerInspecciones() {
         try {
-            // Hacemos un select anidado para traer el nombre del chofer y la placa del vehículo
             const { data, error } = await _supabase
                 .from('inspecciones_vehiculos')
                 .select(`
@@ -255,10 +234,8 @@ export const apiService = {
                 `)
                 .order('fecha_hora', { ascending: false });
 
-            if (error) {
-                throw error;
-            }
-            return data;
+            if (error) throw error;
+            return data || [];
         } catch (error) {
             console.error('Error al obtener el historial de inspecciones:', error.message);
             return [];
