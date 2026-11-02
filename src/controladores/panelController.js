@@ -103,8 +103,9 @@ async function inicializarMapa() {
 
     mapaVivo = L.map('mapaVivo').setView(CENTRO_TANTOYUCA, 14);
 
-    L.tileLayer('https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap & CartoDB',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contribuyentes',
     }).addTo(mapaVivo);
 
     // Carga inicial de camiones
@@ -320,8 +321,8 @@ async function cargarVehiculos() {
                         <select data-accion="cambiar-estado" data-id="${v.id_vehiculo}"
                             class="text-xs font-semibold px-2 py-1 rounded-lg border-0 ${colorEstado} cursor-pointer">
                             ${estadosDisponibles.map((opt) =>
-                                `<option value="${opt}" ${opt === v.estado ? 'selected' : ''}>${opt}</option>`
-                            ).join('')}
+                `<option value="${opt}" ${opt === v.estado ? 'selected' : ''}>${opt}</option>`
+            ).join('')}
                         </select>
                     </td>
                     <td class="px-6 py-4 text-gray-500">${Number(v.latitud).toFixed(4)}, ${Number(v.longitud).toFixed(4)}</td>
@@ -684,8 +685,9 @@ async function abrirModalHistorial(idVehiculo, placa) {
     // Inicializar mapa solo la primera vez
     if (!mapaHistorial) {
         mapaHistorial = L.map('mapaHistorial').setView(CENTRO_TANTOYUCA, 14);
-        L.tileLayer('https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap & CartoDB',
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contribuyentes',
         }).addTo(mapaHistorial);
     }
 
