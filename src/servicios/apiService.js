@@ -145,13 +145,28 @@ export const apiService = {
                 fecha,
                 estado,
                 id_usuario,
-                ciudadanos ( nombre ),
                 choferes ( nombre )
             `)
             .order('fecha', { ascending: false });
 
         if (error) throw new Error('Error al obtener los reportes: ' + error.message);
-        return data || [];
+
+        const reportes = data || [];
+        const idsUsuarios = [...new Set(reportes.map((r) => r.id_usuario).filter(Boolean))];
+        if (idsUsuarios.length === 0) return reportes;
+
+        const { data: ciudadanosData, error: errCiudadanos } = await _supabase
+            .from('ciudadanos')
+            .select('id_usuario, nombre')
+            .in('id_usuario', idsUsuarios);
+
+        if (errCiudadanos) throw new Error('Error al obtener los ciudadanos: ' + errCiudadanos.message);
+
+        const mapaCiudadanos = new Map((ciudadanosData || []).map((c) => [c.id_usuario, c]));
+        return reportes.map((r) => ({
+            ...r,
+            ciudadanos: mapaCiudadanos.get(r.id_usuario) || null
+        }));
     },
 
     async marcarReporteAtendido(idReporte) {
